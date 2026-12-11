@@ -1,0 +1,546 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мозок робота</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: Arial, sans-serif;
+    background: #101b2d;
+    color: white;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    color: #45d6c5;
+}
+
+.panel {
+    background: #1b2b42;
+    padding: 16px;
+    border-radius: 14px;
+    margin-bottom: 15px;
+}
+
+.status {
+    text-align: center;
+    color: #45d6c5;
+    font-weight: bold;
+}
+
+.coordinates,
+.sensors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.info {
+    background: #263c58;
+    padding: 14px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.info strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 20px;
+    color: #45d6c5;
+}
+
+.sensor-value {
+    font-size: 24px;
+    color: #45d6c5;
+    font-weight: bold;
+}
+
+.warning {
+    color: #ffbd4a;
+}
+
+.danger {
+    color: #ff6262;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: 70px 70px 70px;
+    grid-template-rows: 65px 65px;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+}
+
+.controls button,
+.reset {
+    border: none;
+    border-radius: 12px;
+    background: #167e83;
+    color: white;
+    font-size: 25px;
+    cursor: pointer;
+    min-height: 60px;
+}
+
+.controls button:active,
+.reset:active {
+    background: #24aaa3;
+}
+
+.controls button:disabled {
+    background: #48566a;
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.up {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.left {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.down {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.right {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.reset {
+    width: 100%;
+    margin-top: 15px;
+    font-size: 17px;
+    background: #167e83;
+}
+
+#message {
+    text-align: center;
+    line-height: 1.6;
+    min-height: 45px;
+    font-size: 16px;
+}
+
+#message.success {
+    color: #45d6c5;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+#message.error {
+    color: #ff6262;
+    font-weight: bold;
+}
+
+@media (max-width: 400px) {
+    body {
+        padding: 10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>СТАНЬ МОЗКОМ РОБОТА</h1>
+
+    <div class="panel status" id="status">
+        ● РОБОТ АКТИВНИЙ
+    </div>
+
+    <div class="panel">
+        <h3>Координати</h3>
+
+        <div class="coordinates">
+
+            <div class="info">
+                Позиція робота
+                <strong id="robotPosition">X: 1 · Y: 1</strong>
+            </div>
+
+            <div class="info">
+                Позиція фінішу
+                <strong id="finishPosition">X: 20 · Y: 20</strong>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Показники датчиків</h3>
+
+        <div class="sensors">
+
+            <div class="info">
+                Вперед
+                <strong class="sensor-value" id="frontSensor">—</strong>
+                <small>см</small>
+            </div>
+
+            <div class="info">
+                Назад
+                <strong class="sensor-value" id="backSensor">—</strong>
+                <small>см</small>
+            </div>
+
+            <div class="info">
+                Ліворуч
+                <strong class="sensor-value" id="leftSensor">—</strong>
+                <small>см</small>
+            </div>
+
+            <div class="info">
+                Праворуч
+                <strong class="sensor-value" id="rightSensor">—</strong>
+                <small>см</small>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="panel">
+
+        <h3 style="text-align:center">
+            Керування роботом
+        </h3>
+
+        <div class="controls">
+
+            <button class="up move-button"
+                onclick="move('up')">▲</button>
+
+            <button class="left move-button"
+                onclick="move('left')">◀</button>
+
+            <button class="down move-button"
+                onclick="move('down')">▼</button>
+
+            <button class="right move-button"
+                onclick="move('right')">▶</button>
+
+        </div>
+
+        <button class="reset" onclick="resetRobot()">
+            ↻ Почати заново
+        </button>
+
+    </div>
+
+    <div class="panel">
+
+        <p id="message">
+            Робот готовий до виконання місії.
+            Вивчи показники датчиків і проклади маршрут.
+        </p>
+
+        <p style="text-align:center">
+            Кількість ходів:
+            <strong id="moves">0</strong>
+        </p>
+
+        <p style="text-align:center">
+            Аварійні спроби:
+            <strong id="attempts">0</strong>
+        </p>
+
+    </div>
+
+</div>
+
+<script>
+
+let x = 1;
+let y = 1;
+
+let moves = 0;
+let attempts = 0;
+
+let crashed = false;
+let completed = false;
+
+const finishX = 20;
+const finishY = 20;
+
+const maxCells = 20;
+const cellSize = 50;
+
+// ПРИХОВАНА КАРТА ПЕРЕШКОД
+
+const obstacles = [
+
+    [3,1],[3,2],[3,3],[3,4],[3,5],
+
+    [6,2],[7,2],[8,2],[9,2],
+    [6,3],[6,4],
+
+    [11,1],[11,2],[11,3],[11,4],[11,5],
+
+    [14,4],[15,4],[16,4],
+    [14,5],[14,6],[14,7],
+
+    [2,8],[3,8],[4,8],[5,8],
+
+    [8,7],[8,8],[8,9],
+
+    [10,9],[11,9],[12,9],[13,9],
+
+    [17,7],[17,8],[17,9],[17,10],
+
+    [4,12],[5,12],[6,12],
+
+    [9,12],[9,13],[9,14],
+
+    [12,12],[13,12],[14,12],[15,12],
+
+    [2,15],[3,15],[4,15],[5,15],
+
+    [7,16],[7,17],[7,18],
+
+    [11,16],[12,16],[13,16],
+
+    [16,15],[16,16],[16,17],[16,18]
+
+];
+
+// ПЕРЕВІРКА ПЕРЕШКОД
+
+function hasObstacle(px, py) {
+
+    if (
+        px < 1 ||
+        px > maxCells ||
+        py < 1 ||
+        py > maxCells
+    ) {
+        return true;
+    }
+
+    return obstacles.some(
+        ([ox, oy]) => ox === px && oy === py
+    );
+}
+
+// РОБОТА ДАТЧИКІВ
+
+function scan(dx, dy) {
+
+    for (let step = 1; step <= maxCells; step++) {
+
+        if (
+            hasObstacle(
+                x + dx * step,
+                y + dy * step
+            )
+        ) {
+            return step * cellSize;
+        }
+    }
+
+    return 1000;
+}
+
+function setSensor(id, distance) {
+
+    const element = document.getElementById(id);
+
+    element.textContent = distance;
+
+    element.className = "sensor-value";
+
+    if (distance <= 50) {
+        element.classList.add("danger");
+    }
+
+    else if (distance <= 100) {
+        element.classList.add("warning");
+    }
+}
+
+function updateSensors() {
+
+    setSensor("frontSensor", scan(0, 1));
+
+    setSensor("backSensor", scan(0, -1));
+
+    setSensor("leftSensor", scan(-1, 0));
+
+    setSensor("rightSensor", scan(1, 0));
+}
+
+// ОНОВЛЕННЯ ІНФОРМАЦІЇ
+
+function updateDisplay() {
+
+    document.getElementById("robotPosition").textContent =
+        `X: ${x} · Y: ${y}`;
+
+    document.getElementById("finishPosition").textContent =
+        `X: ${finishX} · Y: ${finishY}`;
+
+    document.getElementById("moves").textContent = moves;
+
+    document.getElementById("attempts").textContent = attempts;
+
+    updateSensors();
+}
+
+// БЛОКУВАННЯ КЕРУВАННЯ
+
+function lockControls(locked) {
+
+    document.querySelectorAll(".move-button").forEach(button => {
+        button.disabled = locked;
+    });
+
+}
+
+// РУХ РОБОТА
+
+function move(direction) {
+
+    if (crashed || completed) {
+        return;
+    }
+
+    let newX = x;
+    let newY = y;
+
+    if (direction === "up") newY++;
+
+    if (direction === "down") newY--;
+
+    if (direction === "right") newX++;
+
+    if (direction === "left") newX--;
+
+    // ПЕРЕВІРКА АВАРІЇ
+
+    if (hasObstacle(newX, newY)) {
+
+        crashed = true;
+        attempts++;
+
+        lockControls(true);
+
+        const status = document.getElementById("status");
+
+        status.textContent = "● АВАРІЙНИЙ СТАН";
+
+        status.style.color = "#ff6262";
+
+        const message = document.getElementById("message");
+
+        message.className = "error";
+
+        message.textContent =
+            "🚨 АВАРІЯ! Робот зіткнувся з перешкодою або вийшов за межі карти. Натисни «Почати заново», щоб повторити місію.";
+
+        updateDisplay();
+
+        return;
+    }
+
+    // ЗВИЧАЙНИЙ РУХ
+
+    x = newX;
+    y = newY;
+
+    moves++;
+
+    updateDisplay();
+
+    // ПЕРЕВІРКА ДОСЯГНЕННЯ ФІНІШУ
+
+    if (x === finishX && y === finishY) {
+
+        completed = true;
+
+        lockControls(true);
+
+        const status = document.getElementById("status");
+
+        status.textContent = "● МІСІЮ ВИКОНАНО";
+
+        status.style.color = "#45d6c5";
+
+        const message = document.getElementById("message");
+
+        message.className = "success";
+
+        message.textContent =
+            `🏁 МІСІЮ ВИКОНАНО! Робот дістався фінішу за ${moves} ходів. Керування завершено. Натисни «Почати заново», щоб розпочати нову спробу.`;
+
+        return;
+    }
+
+    document.getElementById("message").className = "";
+
+    document.getElementById("message").textContent =
+        "Рух виконано. Аналізуй показники датчиків і плануй наступний крок.";
+
+}
+
+// ПЕРЕЗАПУСК МІСІЇ
+
+function resetRobot() {
+
+    x = 1;
+    y = 1;
+
+    moves = 0;
+
+    crashed = false;
+    completed = false;
+
+    lockControls(false);
+
+    const status = document.getElementById("status");
+
+    status.textContent = "● РОБОТ АКТИВНИЙ";
+
+    status.style.color = "#45d6c5";
+
+    const message = document.getElementById("message");
+
+    message.className = "";
+
+    message.textContent =
+        "Робота повернуто на старт. Можна починати нову спробу.";
+
+    updateDisplay();
+
+}
+
+// ЗАПУСК
+
+updateDisplay();
+
+lockControls(false);
+
+</script>
+
+</body>
+</html>
